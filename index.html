@@ -39,23 +39,71 @@
       color: var(--text-dark);
     }
 
-    body.obs-transparent {
+    /* OBS Overlay Mode: Clean transparent floating overlay with only the 4 lanes + leader pill */
+    body.obs-transparent,
+    body.obs-transparent .app-shell,
+    body.obs-transparent .game-stage,
+    body.obs-transparent .top-header .wood-sign,
+    body.obs-transparent .top-header .subtitle-banner {
       background: transparent !important;
+      border-color: transparent !important;
+      box-shadow: none !important;
     }
 
     body.obs-transparent .app-shell {
-      box-shadow: none;
-      background: transparent !important;
+      padding: 6px;
+      gap: 6px;
     }
 
     body.obs-transparent .game-stage {
-      background: transparent !important;
+      border: none !important;
+      max-height: none;
+      height: auto;
+      aspect-ratio: auto;
+      overflow: visible;
+      padding: 4px;
+      gap: 6px;
     }
 
     body.obs-transparent .scenery-bg,
     body.obs-transparent .bottom-dock,
-    body.obs-transparent .test-controls {
+    body.obs-transparent .test-controls,
+    body.obs-transparent .top-header .wood-sign,
+    body.obs-transparent .top-header .subtitle-banner {
       display: none !important;
+    }
+
+    body.obs-transparent .leader-pill {
+      background: rgba(20, 14, 8, 0.78);
+      border-color: rgba(255, 214, 92, 0.55);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    body.obs-transparent .lane-card {
+      background: rgba(255, 249, 232, 0.92);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+
+    .obs-exit-floating {
+      display: none;
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      z-index: 30;
+      background: rgba(24, 30, 42, 0.85);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    body.obs-transparent .obs-exit-floating {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
     }
 
     .app-shell {
@@ -187,13 +235,13 @@
     .lane-card {
       position: relative;
       flex: 1;
-      min-height: 0;
-      background: rgba(255, 249, 232, 0.93);
+      min-height: 62px;
+      background: rgba(255, 249, 232, 0.94);
       border: 2.5px solid #6d3d19;
       border-radius: 14px;
       padding: 5px 7px 5px 6px;
       display: grid;
-      grid-template-columns: 78px 1fr 48px;
+      grid-template-columns: 94px 1fr 48px;
       align-items: center;
       gap: 6px;
       box-shadow: 0 3px 0 rgba(64, 34, 12, 0.35);
@@ -224,8 +272,9 @@
 
     .rank-row {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
       width: 100%;
     }
 
@@ -233,35 +282,33 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-width: 20px;
-      height: 20px;
-      padding: 0 4px;
+      min-width: 22px;
+      height: 18px;
+      padding: 0 5px;
       border-radius: 6px;
       background: #4e2d15;
       color: #ffd95a;
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 900;
+      white-space: nowrap;
     }
 
     .lane-card.first-place .rank-badge {
       background: linear-gradient(180deg, #ffcf24 0%, #f58a00 100%);
       color: #2b1403;
-      min-width: auto;
-      padding: 0 6px;
       box-shadow: 0 1px 3px rgba(0,0,0,0.25);
     }
 
     .country-name {
-      font-size: clamp(10px, 2.4vw, 12px);
+      font-size: clamp(10px, 2.35vw, 11.5px);
       font-weight: 900;
       color: #2d1b0e;
       white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      line-height: 1.15;
     }
 
     .round-status {
-      font-size: clamp(9px, 2.2vw, 11px);
+      font-size: clamp(9px, 2.15vw, 10.5px);
       font-weight: 800;
       color: #1f6f33;
       background: #e4f7e8;
@@ -269,6 +316,7 @@
       border-radius: 6px;
       padding: 1px 5px;
       line-height: 1.2;
+      white-space: nowrap;
     }
 
     .lane-card.first-place .round-status {
@@ -360,7 +408,7 @@
     .progress-fill {
       height: 100%;
       width: 0%;
-      background: linear-gradient(90deg, #4cd964 0%, #ffd60a 75%, #ff9500 100%);
+      background: linear-gradient(90deg, #4cd964 0%, #7be84b 60%, #a8f046 100%);
       border-radius: 999px;
       transition: width 0.22s ease-out;
     }
@@ -577,6 +625,8 @@
   </style>
 </head>
 <body>
+  <button class="obs-exit-floating" id="obsExitFloatingBtn">⚙ Exit OBS</button>
+
   <div class="app-shell">
     <main class="game-stage" id="gameStage">
       <div class="scenery-bg">
@@ -673,6 +723,7 @@
     const roundTargetSelect = document.getElementById("roundTargetSelect");
     const autoTestBtn = document.getElementById("autoTestBtn");
     const obsModeBtn = document.getElementById("obsModeBtn");
+    const obsExitFloatingBtn = document.getElementById("obsExitFloatingBtn");
     const resetBtn = document.getElementById("resetBtn");
 
     function buildUI() {
@@ -769,7 +820,6 @@
     function render() {
       targetDisplay.textContent = `เป้า 1 รอบ: ${roundTarget}c`;
 
-      // Determine ranking: 1st place goes to whoever completed 1 round first; otherwise highest coins
       const sorted = [...state].sort((a, b) => {
         if (a.id === firstPlaceLaneId) return -1;
         if (b.id === firstPlaceLaneId) return 1;
@@ -889,11 +939,18 @@
       }, 650);
     });
 
-    obsModeBtn.addEventListener("click", () => {
-      document.body.classList.toggle("obs-transparent");
+    function toggleObsMode(forceValue) {
+      if (typeof forceValue === "boolean") {
+        document.body.classList.toggle("obs-transparent", forceValue);
+      } else {
+        document.body.classList.toggle("obs-transparent");
+      }
       const active = document.body.classList.contains("obs-transparent");
       obsModeBtn.textContent = active ? "⚙ Exit OBS" : "🎬 OBS Mode";
-    });
+    }
+
+    obsModeBtn.addEventListener("click", () => toggleObsMode());
+    obsExitFloatingBtn.addEventListener("click", () => toggleObsMode(false));
 
     resetBtn.addEventListener("click", () => {
       if (autoTimer) {
