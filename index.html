@@ -1,1 +1,923 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FARM RACE - 9:16 Interactive Live Overlay</title>
+  <style>
+    :root {
+      --bg-sky-top: #74c9f8;
+      --bg-sky-bottom: #bfeaff;
+      --bg-hill: #8ed167;
+      --bg-ground: #68b648;
+      --wood-dark: #5e3416;
+      --wood-mid: #8b5024;
+      --wood-light: #b9753c;
+      --panel-cream: #fff6df;
+      --panel-border: #8b5024;
+      --text-dark: #2d1b0e;
+      --accent-gold: #ffb800;
+      --accent-green: #2ca844;
+    }
 
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background: #14181f;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      color: var(--text-dark);
+    }
+
+    body.obs-transparent {
+      background: transparent !important;
+    }
+
+    body.obs-transparent .app-shell {
+      box-shadow: none;
+      background: transparent !important;
+    }
+
+    body.obs-transparent .game-stage {
+      background: transparent !important;
+    }
+
+    body.obs-transparent .scenery-bg,
+    body.obs-transparent .bottom-dock,
+    body.obs-transparent .test-controls {
+      display: none !important;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 10px 24px;
+    }
+
+    /* 9:16 Vertical Stage */
+    .game-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 9 / 16;
+      max-height: 92vh;
+      border-radius: 22px;
+      overflow: hidden;
+      background: linear-gradient(180deg, var(--bg-sky-top) 0%, var(--bg-sky-bottom) 34%, var(--bg-hill) 34%, var(--bg-ground) 100%);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+      border: 3px solid #3c220f;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 10px 10px 8px;
+    }
+
+    .scenery-bg {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+
+    .cloud {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.85);
+      border-radius: 999px;
+      filter: drop-shadow(0 2px 0 rgba(0,0,0,0.06));
+    }
+    .cloud::before, .cloud::after {
+      content: "";
+      position: absolute;
+      background: inherit;
+      border-radius: 999px;
+    }
+    .cloud.c1 { width: 76px; height: 24px; top: 38px; left: 26px; }
+    .cloud.c1::before { width: 34px; height: 34px; top: -14px; left: 12px; }
+    .cloud.c1::after { width: 28px; height: 28px; top: -10px; left: 36px; }
+
+    .cloud.c2 { width: 92px; height: 26px; top: 66px; right: 32px; opacity: 0.75; }
+    .cloud.c2::before { width: 38px; height: 38px; top: -16px; left: 16px; }
+    .cloud.c2::after { width: 30px; height: 30px; top: -11px; left: 45px; }
+
+    /* Top Header */
+    .top-header {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .wood-sign {
+      background: linear-gradient(180deg, var(--wood-light) 0%, var(--wood-mid) 55%, var(--wood-dark) 100%);
+      border: 3px solid var(--wood-dark);
+      border-radius: 14px;
+      padding: 5px 22px 6px;
+      box-shadow: 0 4px 0 #3a1d09, 0 6px 12px rgba(0,0,0,0.25);
+      text-align: center;
+    }
+
+    .game-title {
+      margin: 0;
+      font-size: clamp(20px, 5vw, 28px);
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      color: #ffe875;
+      text-shadow: 0 2px 0 #422008, 0 0 10px rgba(255, 196, 0, 0.35);
+      line-height: 1.05;
+    }
+
+    .subtitle-banner {
+      background: rgba(255, 248, 224, 0.94);
+      border: 2px solid var(--wood-mid);
+      border-radius: 999px;
+      padding: 2px 12px;
+      font-size: clamp(10px, 2.5vw, 12px);
+      font-weight: 800;
+      color: #4a2810;
+    }
+
+    .leader-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      background: rgba(34, 21, 10, 0.84);
+      color: #fff8e2;
+      border-radius: 12px;
+      padding: 4px 10px;
+      font-size: clamp(10px, 2.5vw, 12px);
+      font-weight: 700;
+      border: 1.5px solid rgba(255, 214, 92, 0.45);
+    }
+
+    .leader-pill strong {
+      color: #ffd54a;
+    }
+
+    /* 4 Lanes Container */
+    .lanes-wrapper {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      margin: 6px 0;
+      min-height: 0;
+    }
+
+    .lane-card {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      background: rgba(255, 249, 232, 0.93);
+      border: 2.5px solid #6d3d19;
+      border-radius: 14px;
+      padding: 5px 7px 5px 6px;
+      display: grid;
+      grid-template-columns: 78px 1fr 48px;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 3px 0 rgba(64, 34, 12, 0.35);
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+      overflow: hidden;
+    }
+
+    .lane-card.selected {
+      border-color: #ff9d00;
+      box-shadow: 0 0 0 2px #fff2a6, 0 4px 10px rgba(255, 157, 0, 0.45);
+    }
+
+    .lane-card.first-place {
+      border-color: #ffbe0b;
+      background: linear-gradient(90deg, #fffbe6 0%, #fff0b8 100%);
+      box-shadow: 0 0 0 2px #ff9f1c, 0 4px 14px rgba(255, 175, 0, 0.55);
+    }
+
+    /* Left Country / Rank Badge */
+    .lane-info {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .rank-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      width: 100%;
+    }
+
+    .rank-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 4px;
+      border-radius: 6px;
+      background: #4e2d15;
+      color: #ffd95a;
+      font-size: 11px;
+      font-weight: 900;
+    }
+
+    .lane-card.first-place .rank-badge {
+      background: linear-gradient(180deg, #ffcf24 0%, #f58a00 100%);
+      color: #2b1403;
+      min-width: auto;
+      padding: 0 6px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+    }
+
+    .country-name {
+      font-size: clamp(10px, 2.4vw, 12px);
+      font-weight: 900;
+      color: #2d1b0e;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .round-status {
+      font-size: clamp(9px, 2.2vw, 11px);
+      font-weight: 800;
+      color: #1f6f33;
+      background: #e4f7e8;
+      border: 1px solid #8bd29c;
+      border-radius: 6px;
+      padding: 1px 5px;
+      line-height: 1.2;
+    }
+
+    .lane-card.first-place .round-status {
+      background: #ffea9f;
+      border-color: #e09f00;
+      color: #5a2b00;
+    }
+
+    .coin-mini {
+      font-size: clamp(9px, 2.2vw, 11px);
+      font-weight: 800;
+      color: #7c4700;
+    }
+
+    /* Middle Crop Plot & Stages */
+    .plot-area {
+      position: relative;
+      height: 100%;
+      min-height: 54px;
+      background: linear-gradient(180deg, #8b5a2b 0%, #6d421b 100%);
+      border: 2px solid #49290e;
+      border-radius: 10px;
+      padding: 4px 6px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 3px;
+      overflow: hidden;
+    }
+
+    .stage-node {
+      position: relative;
+      flex: 1;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.42;
+      transform: scale(0.92);
+      transition: opacity 0.22s ease, transform 0.22s ease, filter 0.22s ease;
+      filter: grayscale(0.45);
+    }
+
+    .stage-node.active {
+      opacity: 1;
+      transform: scale(1.04);
+      filter: grayscale(0);
+    }
+
+    .stage-node.pulse {
+      animation: stagePop 0.36s ease;
+    }
+
+    @keyframes stagePop {
+      0% { transform: scale(0.9); }
+      55% { transform: scale(1.22); }
+      100% { transform: scale(1.04); }
+    }
+
+    .stage-icon {
+      font-size: clamp(15px, 3.8vw, 22px);
+      line-height: 1;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.35);
+    }
+
+    .stage-label {
+      font-size: 8px;
+      font-weight: 800;
+      color: #fff3d1;
+      margin-top: 1px;
+      text-shadow: 0 1px 1px rgba(0,0,0,0.6);
+      white-space: nowrap;
+    }
+
+    /* Progress Bar inside Plot */
+    .progress-track {
+      position: absolute;
+      left: 4px;
+      right: 4px;
+      bottom: 3px;
+      height: 8px;
+      background: rgba(25, 14, 5, 0.65);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 232, 160, 0.35);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #4cd964 0%, #ffd60a 75%, #ff9500 100%);
+      border-radius: 999px;
+      transition: width 0.22s ease-out;
+    }
+
+    /* Right Finish / Percentage Box */
+    .finish-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      height: 100%;
+      background: #fff2cc;
+      border: 2px solid #8b5024;
+      border-radius: 10px;
+      padding: 2px;
+      text-align: center;
+    }
+
+    .finish-flag {
+      font-size: 14px;
+      line-height: 1;
+    }
+
+    .pct-text {
+      font-size: clamp(11px, 2.7vw, 13px);
+      font-weight: 900;
+      color: #2d1b0e;
+    }
+
+    /* Floating Popups inside Lane */
+    .float-tag {
+      position: absolute;
+      right: 58px;
+      top: 6px;
+      z-index: 6;
+      background: rgba(20, 42, 72, 0.92);
+      color: #8ce9ff;
+      border: 1.5px solid #5ad4ff;
+      border-radius: 999px;
+      padding: 1px 7px;
+      font-size: 10px;
+      font-weight: 900;
+      pointer-events: none;
+      animation: floatUp 0.85s ease-out forwards;
+      white-space: nowrap;
+    }
+
+    .float-tag.boost {
+      background: rgba(92, 24, 5, 0.94);
+      color: #ffe066;
+      border-color: #ffb703;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 0; transform: translateY(6px) scale(0.9); }
+      20% { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(-18px) scale(0.96); }
+    }
+
+    /* Bottom Dock inside 9:16 Stage */
+    .bottom-dock {
+      position: relative;
+      z-index: 2;
+      background: rgba(255, 246, 223, 0.95);
+      border: 2.5px solid #6d3d19;
+      border-radius: 14px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .ticker-line {
+      font-size: clamp(10px, 2.4vw, 11.5px);
+      font-weight: 800;
+      color: #3e220d;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tier-legend {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      font-size: clamp(9px, 2.1vw, 10.5px);
+      font-weight: 800;
+      text-align: center;
+    }
+
+    .tier-chip {
+      background: #f5e4bc;
+      border: 1px solid #b57c3e;
+      border-radius: 8px;
+      padding: 2px 4px;
+      color: #3d210b;
+    }
+
+    /* Test Controls Panel (Hidden in OBS Overlay Mode) */
+    .test-controls {
+      width: 100%;
+      background: #1f2633;
+      color: #f3f6fa;
+      border: 1.5px solid #354054;
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .controls-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #9fb0c7;
+    }
+
+    .lane-select-group,
+    .tier-btn-group,
+    .util-btn-group {
+      display: grid;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .lane-select-group {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .tier-btn-group {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .util-btn-group {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    button {
+      font-family: inherit;
+      font-weight: 800;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 6px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: transform 0.1s ease, opacity 0.15s ease, background 0.15s ease;
+    }
+
+    button:active {
+      transform: scale(0.96);
+    }
+
+    .lane-btn {
+      background: #2c374b;
+      color: #e6edf7;
+      border: 1.5px solid #44536e;
+    }
+
+    .lane-btn.active {
+      background: #ffb703;
+      color: #1f1303;
+      border-color: #ffd166;
+    }
+
+    .tier-btn {
+      background: #226644;
+      color: #eafff3;
+      border: 1.5px solid #369967;
+    }
+
+    .tier-btn.big {
+      background: #b85d19;
+      color: #fff6e5;
+      border: 1.5px solid #e68235;
+    }
+
+    .util-btn {
+      background: #334155;
+      color: #f8fafc;
+      border: 1.5px solid #475569;
+    }
+
+    .util-btn.primary {
+      background: #2563eb;
+      color: #ffffff;
+      border-color: #60a5fa;
+    }
+
+    .util-btn.danger {
+      background: #991b1b;
+      color: #fee2e2;
+      border-color: #ef4444;
+    }
+
+    select {
+      background: #131822;
+      color: #f8fafc;
+      border: 1.5px solid #475569;
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-weight: 700;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <main class="game-stage" id="gameStage">
+      <div class="scenery-bg">
+        <div class="cloud c1"></div>
+        <div class="cloud c2"></div>
+      </div>
+
+      <header class="top-header">
+        <div class="wood-sign">
+          <h1 class="game-title">FARM RACE</h1>
+        </div>
+        <div class="subtitle-banner">ครบ 1 รอบขึ้นที่หนึ่งทันที • เรตราคาของขวัญจำลอง</div>
+        <div class="leader-pill">
+          <span id="leaderDisplay">👑 ที่หนึ่ง: รอคะแนนรอบแรก</span>
+          <span id="targetDisplay">เป้า 1 รอบ: 100c</span>
+        </div>
+      </header>
+
+      <section class="lanes-wrapper" id="lanesContainer"></section>
+
+      <footer class="bottom-dock">
+        <div class="ticker-line" id="tickerText">พร้อมเริ่มรอบใหม่ — เลือกช่อง 1–4 แล้วกดเรตราคา 1c / 5c / 25c / 100c</div>
+        <div class="tier-legend">
+          <div class="tier-chip">💧 1c (หยดน้ำ)</div>
+          <div class="tier-chip">🌿 5c (ปุ๋ยบำรุง)</div>
+          <div class="tier-chip">⚡ 25c (เร่งโต)</div>
+          <div class="tier-chip">🚜 100c (ซูเปอร์)</div>
+        </div>
+      </footer>
+    </main>
+
+    <section class="test-controls" id="testControls">
+      <div class="controls-row">
+        <span class="controls-label">1. เลือกเลน (คีย์บอร์ด 1–4):</span>
+        <div>
+          <label for="roundTargetSelect" class="controls-label">เป้า/รอบ:</label>
+          <select id="roundTargetSelect">
+            <option value="50">50c</option>
+            <option value="100" selected>100c</option>
+            <option value="200">200c</option>
+            <option value="500">500c</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="lane-select-group" id="laneSelectButtons"></div>
+
+      <div class="controls-row">
+        <span class="controls-label">2. กดจำลองเรตราคาของขวัญ:</span>
+      </div>
+
+      <div class="tier-btn-group">
+        <button class="tier-btn" data-coins="1" data-label="💧 +1c">💧 1c</button>
+        <button class="tier-btn" data-coins="5" data-label="🌿 +5c">🌿 5c</button>
+        <button class="tier-btn" data-coins="25" data-label="⚡ +25c">⚡ 25c</button>
+        <button class="tier-btn big" data-coins="100" data-label="🚜 +100c">🚜 100c</button>
+      </div>
+
+      <div class="util-btn-group">
+        <button class="util-btn primary" id="autoTestBtn">▶ Auto Test</button>
+        <button class="util-btn" id="obsModeBtn">🎬 OBS Mode</button>
+        <button class="util-btn danger" id="resetBtn">↺ Reset</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const LANES_CONFIG = [
+      { id: "TH", code: "1 TH", name: "THAILAND", stages: ["🌱", "🌾", "🌿", "🧺"] },
+      { id: "VN", code: "2 VN", name: "VIETNAM",  stages: ["🌱", "🌵", "🌺", "☕"] },
+      { id: "ID", code: "3 ID", name: "INDONESIA", stages: ["🌱", "🌴", "🌶️", "🥥"] },
+      { id: "MY", code: "4 MY", name: "MALAYSIA", stages: ["🌱", "🍈", "🍍", "🏆"] }
+    ];
+
+    const STAGE_NAMES = ["เมล็ด", "ต้นกล้า", "โตไว", "เก็บเกี่ยว"];
+
+    let roundTarget = 100;
+    let selectedLaneIndex = 0;
+    let firstPlaceLaneId = null;
+    let autoTimer = null;
+
+    const state = LANES_CONFIG.map((cfg) => ({
+      ...cfg,
+      coins: 0,
+      roundsCompleted: 0,
+      prevStageIndex: 0
+    }));
+
+    const lanesContainer = document.getElementById("lanesContainer");
+    const laneSelectButtons = document.getElementById("laneSelectButtons");
+    const leaderDisplay = document.getElementById("leaderDisplay");
+    const targetDisplay = document.getElementById("targetDisplay");
+    const tickerText = document.getElementById("tickerText");
+    const roundTargetSelect = document.getElementById("roundTargetSelect");
+    const autoTestBtn = document.getElementById("autoTestBtn");
+    const obsModeBtn = document.getElementById("obsModeBtn");
+    const resetBtn = document.getElementById("resetBtn");
+
+    function buildUI() {
+      lanesContainer.innerHTML = "";
+      laneSelectButtons.innerHTML = "";
+
+      state.forEach((lane, idx) => {
+        const card = document.createElement("div");
+        card.className = "lane-card";
+        card.id = `lane-card-${lane.id}`;
+        card.addEventListener("click", () => selectLane(idx));
+
+        const stagesHtml = lane.stages
+          .map(
+            (icon, sIdx) => `
+            <div class="stage-node" id="stage-${lane.id}-${sIdx}">
+              <span class="stage-icon">${icon}</span>
+              <span class="stage-label">${STAGE_NAMES[sIdx]}</span>
+            </div>`
+          )
+          .join("");
+
+        card.innerHTML = `
+          <div class="lane-info">
+            <div class="rank-row">
+              <span class="rank-badge" id="rank-${lane.id}">#${idx + 1}</span>
+              <span class="country-name">${lane.name}</span>
+            </div>
+            <div class="round-status" id="round-${lane.id}">0/1 รอบ</div>
+            <div class="coin-mini" id="coins-${lane.id}">0c</div>
+          </div>
+          <div class="plot-area">
+            ${stagesHtml}
+            <div class="progress-track">
+              <div class="progress-fill" id="bar-${lane.id}"></div>
+            </div>
+          </div>
+          <div class="finish-box">
+            <span class="finish-flag" id="flag-${lane.id}">🏁</span>
+            <span class="pct-text" id="pct-${lane.id}">0%</span>
+          </div>
+        `;
+        lanesContainer.appendChild(card);
+
+        const selBtn = document.createElement("button");
+        selBtn.className = "lane-btn";
+        selBtn.id = `sel-btn-${idx}`;
+        selBtn.textContent = lane.code;
+        selBtn.addEventListener("click", () => selectLane(idx));
+        laneSelectButtons.appendChild(selBtn);
+      });
+
+      render();
+    }
+
+    function selectLane(idx) {
+      selectedLaneIndex = idx;
+      render();
+    }
+
+    function spawnFloat(laneId, text, isBoost) {
+      const card = document.getElementById(`lane-card-${laneId}`);
+      if (!card) return;
+      const tag = document.createElement("div");
+      tag.className = "float-tag" + (isBoost ? " boost" : "");
+      tag.textContent = text;
+      card.appendChild(tag);
+      setTimeout(() => tag.remove(), 860);
+    }
+
+    function addCoinsToLane(idx, amount, tagLabel) {
+      const lane = state[idx];
+      if (!lane || amount <= 0) return;
+
+      lane.coins += amount;
+      const completedNow = Math.floor(lane.coins / roundTarget);
+
+      if (completedNow > lane.roundsCompleted) {
+        lane.roundsCompleted = completedNow;
+        if (!firstPlaceLaneId) {
+          firstPlaceLaneId = lane.id;
+          tickerText.textContent = `👑 ${lane.name} ครบ 1 รอบก่อนใคร ขึ้นเป็นที่หนึ่งทันที!`;
+        }
+      }
+
+      spawnFloat(lane.id, tagLabel || `+${amount}c`, amount >= 25);
+      if (completedNow === 0 || lane.id !== firstPlaceLaneId) {
+        tickerText.textContent = `${lane.code} (${lane.name}) รับ ${amount}c • รวม ${lane.coins}c (เป้า ${roundTarget}c/รอบ)`;
+      }
+
+      render();
+    }
+
+    function render() {
+      targetDisplay.textContent = `เป้า 1 รอบ: ${roundTarget}c`;
+
+      // Determine ranking: 1st place goes to whoever completed 1 round first; otherwise highest coins
+      const sorted = [...state].sort((a, b) => {
+        if (a.id === firstPlaceLaneId) return -1;
+        if (b.id === firstPlaceLaneId) return 1;
+        if (b.roundsCompleted !== a.roundsCompleted) return b.roundsCompleted - a.roundsCompleted;
+        return b.coins - a.coins;
+      });
+
+      const rankMap = new Map();
+      sorted.forEach((item, position) => {
+        rankMap.set(item.id, position + 1);
+      });
+
+      const topItem = sorted[0];
+      if (firstPlaceLaneId) {
+        const champ = state.find((x) => x.id === firstPlaceLaneId);
+        leaderDisplay.innerHTML = `👑 ที่หนึ่ง: <strong>${champ.name}</strong> (${champ.coins}c)`;
+      } else if (topItem && topItem.coins > 0) {
+        leaderDisplay.innerHTML = `นำอยู่: <strong>${topItem.name}</strong> (${topItem.coins}c/${roundTarget}c)`;
+      } else {
+        leaderDisplay.innerHTML = `👑 ที่หนึ่ง: รอคะแนนรอบแรก`;
+      }
+
+      state.forEach((lane, idx) => {
+        const card = document.getElementById(`lane-card-${lane.id}`);
+        const rankEl = document.getElementById(`rank-${lane.id}`);
+        const roundEl = document.getElementById(`round-${lane.id}`);
+        const coinsEl = document.getElementById(`coins-${lane.id}`);
+        const barEl = document.getElementById(`bar-${lane.id}`);
+        const pctEl = document.getElementById(`pct-${lane.id}`);
+        const flagEl = document.getElementById(`flag-${lane.id}`);
+        const selBtn = document.getElementById(`sel-btn-${idx}`);
+
+        const isSelected = idx === selectedLaneIndex;
+        const isFirst = lane.id === firstPlaceLaneId;
+        const pos = rankMap.get(lane.id);
+
+        card.classList.toggle("selected", isSelected);
+        card.classList.toggle("first-place", isFirst);
+        selBtn.classList.toggle("active", isSelected);
+
+        if (isFirst) {
+          rankEl.textContent = "👑 ที่หนึ่ง";
+          flagEl.textContent = "👑";
+        } else {
+          rankEl.textContent = `#${pos}`;
+          flagEl.textContent = lane.roundsCompleted >= 1 ? "🏆" : "🏁";
+        }
+
+        const displayRound = Math.min(lane.roundsCompleted, 1);
+        roundEl.textContent = lane.roundsCompleted > 1
+          ? `${lane.roundsCompleted} รอบ (ที่ 1)`
+          : `${displayRound}/1 รอบ`;
+
+        coinsEl.textContent = `${lane.coins}c`;
+
+        const progressInRound = lane.roundsCompleted >= 1
+          ? 100
+          : Math.min(100, Math.round(((lane.coins % roundTarget) / roundTarget) * 100));
+
+        barEl.style.width = `${progressInRound}%`;
+        pctEl.textContent = `${progressInRound}%`;
+
+        let activeStageIndex = 0;
+        if (progressInRound >= 80 || lane.roundsCompleted >= 1) activeStageIndex = 3;
+        else if (progressInRound >= 50) activeStageIndex = 2;
+        else if (progressInRound >= 20) activeStageIndex = 1;
+        else activeStageIndex = 0;
+
+        for (let s = 0; s < 4; s++) {
+          const stageNode = document.getElementById(`stage-${lane.id}-${s}`);
+          const isReached = s <= activeStageIndex;
+          stageNode.classList.toggle("active", isReached);
+          if (isReached && s > lane.prevStageIndex) {
+            stageNode.classList.remove("pulse");
+            void stageNode.offsetWidth;
+            stageNode.classList.add("pulse");
+          }
+        }
+        lane.prevStageIndex = activeStageIndex;
+      });
+    }
+
+    document.querySelectorAll(".tier-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const coins = Number(btn.dataset.coins);
+        const label = btn.dataset.label;
+        addCoinsToLane(selectedLaneIndex, coins, label);
+      });
+    });
+
+    roundTargetSelect.addEventListener("change", (e) => {
+      roundTarget = Number(e.target.value) || 100;
+      firstPlaceLaneId = null;
+      state.forEach((lane) => {
+        lane.roundsCompleted = Math.floor(lane.coins / roundTarget);
+        if (lane.roundsCompleted >= 1 && !firstPlaceLaneId) {
+          firstPlaceLaneId = lane.id;
+        }
+      });
+      render();
+    });
+
+    autoTestBtn.addEventListener("click", () => {
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        autoTestBtn.textContent = "▶ Auto Test";
+        return;
+      }
+      autoTestBtn.textContent = "⏸ Stop Test";
+      const tiers = [1, 5, 25];
+      autoTimer = setInterval(() => {
+        const randLane = Math.floor(Math.random() * state.length);
+        const randTier = tiers[Math.floor(Math.random() * tiers.length)];
+        selectedLaneIndex = randLane;
+        addCoinsToLane(randLane, randTier, `+${randTier}c`);
+      }, 650);
+    });
+
+    obsModeBtn.addEventListener("click", () => {
+      document.body.classList.toggle("obs-transparent");
+      const active = document.body.classList.contains("obs-transparent");
+      obsModeBtn.textContent = active ? "⚙ Exit OBS" : "🎬 OBS Mode";
+    });
+
+    resetBtn.addEventListener("click", () => {
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        autoTestBtn.textContent = "▶ Auto Test";
+      }
+      firstPlaceLaneId = null;
+      state.forEach((lane) => {
+        lane.coins = 0;
+        lane.roundsCompleted = 0;
+        lane.prevStageIndex = 0;
+      });
+      tickerText.textContent = "รีเซ็ตเกมแล้ว — พร้อมเริ่มรอบใหม่";
+      render();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (["1", "2", "3", "4"].includes(e.key)) {
+        selectLane(Number(e.key) - 1);
+      }
+    });
+
+    buildUI();
+  </script>
+</body>
+</html>
